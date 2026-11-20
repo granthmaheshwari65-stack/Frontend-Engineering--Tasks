@@ -1,0 +1,132 @@
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JavaScript Functions and Array Methods</title>
+    <style>
+        body {
+            font-family: Arial;
+            background-color: #f4f4f4;
+            text-align: center;
+        }
+        .container {
+            width: 600px;
+            max-width: 90%;
+            margin: 40px auto;
+            padding: 20px;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px gray;
+        }
+        h2 {
+            color: royalblue;
+        }
+        button {
+            padding: 10px 15px;
+            margin: 5px;
+            background-color: royalblue;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        #result {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #eee;
+            border-radius: 5px;
+            text-align: left;
+            line-height: 1.8;
+            overflow-wrap: anywhere;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>JavaScript Functions and Array Methods</h2>
+        <button onclick="showFunctions()">Functions</button>
+        <button onclick="showClosure()">Closure</button>
+        <button onclick="showIIFE()">IIFE</button>
+        <button onclick="showArrayMethods()">Array Methods</button>
+        <div id="result">
+            Click any button to see the output.
+        </div>
+    </div>
+    <script>
+        function showFunctions() {
+            function add(a, b) {
+                return a + b;
+            }
+            function multiply(a, b) {
+                return a * b;
+            }
+            let sum = add(10, 20);
+            let product = multiply(5, 4);
+            document.getElementById("result").innerHTML =
+                "<h3>Functions</h3>" +
+                "Addition of 10 and 20 = " + sum + "<br>" +
+                "Multiplication of 5 and 4 = " + product;
+        }
+        function showClosure() {
+            function counter() {
+                let count = 0;
+                return function() {
+                    count++;
+                    return count;
+                };
+            }
+            let increase = counter();
+            let a = increase();
+            let b = increase();
+            let c = increase();
+            document.getElementById("result").innerHTML =
+                "<h3>Closure Example</h3>" +
+                "First call = " + a + "<br>" +
+                "Second call = " + b + "<br>" +
+                "Third call = " + c;
+        }
+        function showIIFE() {
+            let message = (function() {
+                return "Hello! This message is from IIFE.";
+            })();
+            document.getElementById("result").innerHTML =
+                "<h3>IIFE Example</h3>" +
+                message;
+        }
+        function showArrayMethods() {
+            let students = [
+                {name: "Aman", marks: 85},
+                {name: "Rahul", marks: 45},
+                {name: "Priya", marks: 92},
+                {name: "Neha", marks: 65},
+                {name: "Rohan", marks: 35}
+            ];
+            let allStudents = "";
+            students.forEach(function(student) {
+                allStudents += student.name + " - " +
+                student.marks + "<br>";
+            });
+            let names = students.map(function(student) {
+                return student.name;
+            });
+            let passed = students.filter(function(student) {
+                return student.marks >= 60;
+            });
+            let total = students.reduce(function(sum, student) {
+                return sum + student.marks;
+            }, 0);
+            document.getElementById("result").innerHTML =
+                "<h3>forEach() - All Students</h3>" +
+                allStudents +
+                "<h3>map() - Student Names</h3>" +
+                names.join(", ") +
+                "<h3>filter() - Students with 60 or more marks</h3>" +
+                passed.map(function(s) {
+                    return s.name + " (" + s.marks + ")";
+                }).join(", ") +
+                "<h3>reduce() - Total Marks</h3>" +
+                total;
+        }
+    </script>
+</body>
+</html>
