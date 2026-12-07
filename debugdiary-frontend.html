@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DebugDiary | Never debug the same bug twice</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;700&family=Fira+Code:wght@400;500&display=swap">
+<style>
+:root{--bg:#eef1f7;--panel:#fff;--ink:#1b2333;--mute:#5d6a80;--line:#d6dce8;--acc:#2446c9;--acc-ink:#fff;--hl:#ffe45c;--code:#e8ecf4;--bad:#b3261e;--shadow:0 1px 2px rgba(20,30,60,.06),0 8px 24px rgba(20,30,60,.06)}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1224;--panel:#151c36;--ink:#e8edfb;--mute:#97a4c4;--line:#273157;--acc:#8aa2ff;--acc-ink:#0b1128;--hl:#6b5a00;--code:#0c1122;--bad:#ff8a80;--shadow:none}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Familjen Grotesk",system-ui,sans-serif}
+.hide{display:none!important}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 16px;border-radius:8px;transition:transform .15s,border-color .15s,background .15s}
+button:hover{border-color:var(--acc)}button:active{transform:translateY(1px)}
+:is(button,input,textarea,select,a):focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:500}
+button.sm{padding:3px 10px;font-size:.85rem}button.danger{color:var(--bad)}
+button.link{border:0;background:none;color:var(--acc);padding:0;text-decoration:underline}
+mark{background:linear-gradient(transparent 58%,var(--hl) 58%);color:inherit;padding:0 .05em}
+
+/* ===== landing + auth (always dark, designed look) ===== */
+.land{--ink:#eaf0ff;--mute:#9fabcb;--line:#232d56;--acc:#7b94ff;--acc-ink:#0a1030;--hl:#ffe45c;--panel:#121a3a;--code:#0a1030;
+ color:var(--ink);background:#0a0f26;position:relative;overflow:hidden;min-height:100vh}
+.land::before{content:"";position:absolute;inset:0;background:
+ radial-gradient(60% 50% at 80% 0%,rgba(123,148,255,.28),transparent 70%),
+ radial-gradient(40% 40% at 0% 30%,rgba(255,228,92,.10),transparent 70%),
+ linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px) 0 0/36px 36px,
+ linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px) 0 0/36px 36px;
+ -webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent);pointer-events:none}
+.land>*{position:relative}
+.land mark{background:linear-gradient(transparent 58%,rgba(255,228,92,.85) 58%);color:#fff}
+.land button{background:rgba(255,255,255,.05);color:var(--ink)}
+.land button.pri{background:var(--acc);color:var(--acc-ink)}
+.land button.big{padding:13px 24px;font-size:1.05rem;border-radius:10px}
+.glow{box-shadow:0 0 0 0 rgba(123,148,255,.5),0 10px 30px rgba(123,148,255,.25)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+.topnav{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
+.logo{font-weight:700;font-size:1.25rem;letter-spacing:-.02em;display:flex;align-items:center;gap:9px}
+.logo i{width:28px;height:28px;border-radius:8px;background:var(--acc);display:grid;place-items:center;font:500 .8rem "Fira Code",monospace;font-style:normal;color:var(--acc-ink)}
+.topnav .links{display:flex;gap:22px;align-items:center}
+.topnav a{color:var(--mute);text-decoration:none}.topnav a:hover{color:var(--ink)}
+@media(max-width:720px){.topnav .links a{display:none}}
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center;padding:56px 0 70px}
+@media(max-width:900px){.hero{grid-template-columns:1fr;padding-top:30px}}
+.eyebrow{display:inline-flex;gap:8px;align-items:center;font:500 .82rem "Fira Code",monospace;color:var(--hl);border:1px solid #3a3f2a;background:rgba(255,228,92,.07);padding:4px 12px;border-radius:99px}
+h1.hl{font-size:clamp(2.5rem,6.2vw,4.5rem);line-height:1.02;letter-spacing:-.035em;margin:18px 0 16px}
+.lead{font-size:1.2rem;color:var(--mute);max-width:34em;margin:0 0 28px}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.fine{color:var(--mute);font-size:.88rem;margin-top:16px}
+.term{background:#070b1d;border:1px solid var(--line);border-radius:14px;box-shadow:0 30px 60px rgba(0,0,0,.45);overflow:hidden;transform:rotate(1.2deg)}
+@media(max-width:900px){.term{transform:none}}
+.term .bar{display:flex;gap:6px;padding:11px 14px;border-bottom:1px solid var(--line);align-items:center}
+.term .bar b{width:10px;height:10px;border-radius:50%;background:#2a3566}
+.term .bar span{margin-left:auto;font:.78rem "Fira Code",monospace;color:var(--mute)}
+.term .body{padding:18px;font:.92rem/1.6 "Fira Code",monospace;min-height:290px}
+.prompt{color:var(--hl)}.err{color:#ff9d9d;white-space:pre-wrap;word-break:break-word}
+.caret{display:inline-block;width:8px;height:1em;background:var(--ink);vertical-align:-2px;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.match{margin-top:18px;border:1px solid #3b4678;border-left:4px solid var(--hl);border-radius:8px;padding:12px 14px;background:rgba(123,148,255,.08);opacity:0;transform:translateY(8px);transition:.45s}
+.match.show{opacity:1;transform:none}
+.match small{display:block;color:var(--hl)}.match p{margin:6px 0 0;color:#dbe3ff;font-family:"Familjen Grotesk",sans-serif;font-size:1rem}
+.chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding:6px 0 60px;color:var(--mute)}
+.chips span{border:1px solid var(--line);border-radius:99px;padding:5px 14px;background:rgba(255,255,255,.03);font-size:.92rem}
+section.blk{padding:60px 0}
+.blk h2{font-size:clamp(1.8rem,4vw,2.6rem);letter-spacing:-.03em;line-height:1.1;margin:0 0 12px}
+.blk .sub2{color:var(--mute);max-width:36em;margin:0 0 34px;font-size:1.1rem}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:900px){.cards{grid-template-columns:1fr 1fr}}@media(max-width:600px){.cards{grid-template-columns:1fr}}
+.fc{background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.015));border:1px solid var(--line);border-radius:14px;padding:22px;transition:transform .2s,border-color .2s}
+.fc:hover{transform:translateY(-4px);border-color:var(--acc)}
+.fc .n{font:500 .85rem "Fira Code",monospace;color:var(--hl)}
+.fc h3{margin:8px 0 6px;font-size:1.2rem}.fc p{margin:0;color:var(--mute)}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;counter-reset:s}
+@media(max-width:800px){.steps{grid-template-columns:1fr}}
+.st{border-top:2px solid var(--acc);padding-top:14px}.st::before{counter-increment:s;content:"0" counter(s);font:500 2.2rem "Fira Code",monospace;color:var(--acc)}
+.st h3{margin:4px 0}.st p{margin:0;color:var(--mute)}
+.final{text-align:center;border:1px solid var(--line);border-radius:22px;padding:56px 20px;margin:20px 0 50px;background:radial-gradient(70% 120% at 50% 0%,rgba(123,148,255,.22),transparent),rgba(255,255,255,.02)}
+.final h2{font-size:clamp(1.9rem,4.4vw,3rem);margin:0 0 20px;letter-spacing:-.03em}
+footer.ft{color:var(--mute);text-align:center;padding:0 0 36px;font-size:.9rem}
+.authbox{min-height:100vh;display:grid;place-items:center;padding:20px}
+.authbox form{width:100%;max-width:400px;background:rgba(18,26,58,.85);border:1px solid var(--line);border-radius:16px;padding:28px;box-shadow:0 30px 60px rgba(0,0,0,.4);backdrop-filter:blur(8px)}
+.authbox h2{margin:14px 0 4px;font-size:1.6rem;letter-spacing:-.02em}
+.authbox .row2{margin-top:14px}.authbox button.pri{width:100%;margin-top:18px;padding:11px}
+#backHome{position:absolute!important;top:18px;left:20px;z-index:2}
+.formerr{color:#ff9d9d;min-height:1.3em;margin:10px 0 0;font-size:.92rem}
+
+/* ===== app ===== */
+.app{max-width:1120px;margin:0 auto;padding:16px 16px 70px}
+.apphead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.apphead .logo i{background:var(--acc);color:var(--acc-ink)}
+nav.tabs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.who{color:var(--mute);font-size:.9rem;margin-right:6px}
+button.on{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+@media(max-width:700px){.stats{grid-template-columns:1fr 1fr}}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;box-shadow:var(--shadow)}
+.stat b{display:block;font-size:1.8rem;line-height:1.1;letter-spacing:-.02em}.stat span{color:var(--mute);font-size:.85rem}
+.grid{display:grid;grid-template-columns:minmax(0,390px) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;box-shadow:var(--shadow)}
+h2.ph{font-size:1.1rem;margin:0 0 4px}
+label{display:block;font-weight:500;font-size:.88rem;margin:11px 0 3px}
+input,textarea,select{width:100%;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+textarea{resize:vertical;min-height:64px}
+.land input{background:#0a1030;border-color:var(--line)}
+.code,.codeblock{font-family:"Fira Code",ui-monospace,monospace;font-size:.85rem}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.entry{border:1px solid var(--line);border-radius:12px;padding:15px;margin-bottom:12px;background:var(--panel);box-shadow:var(--shadow)}
+.entry h3{margin:0 0 4px;font-size:1rem;word-break:break-word}.entry h3.mono{font-family:"Fira Code",monospace;font-weight:500}
+.meta{color:var(--mute);font-size:.85rem;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.tag{background:var(--code);border-radius:5px;padding:1px 8px;font-size:.8rem}
+.rep{background:var(--hl);color:#1b2333;border-radius:5px;padding:1px 8px;font-size:.8rem;font-weight:500}
+@media (prefers-color-scheme:dark){.rep{color:#fff}}
+.sec{margin-top:10px}.sec b{display:block;font-size:.82rem;color:var(--mute);font-weight:500}
+.sec .txt{white-space:pre-wrap}
+.codeblock{background:var(--code);border-radius:8px;padding:9px 11px;white-space:pre-wrap;overflow-x:auto;margin:3px 0 0}
+.sim{border-left:4px solid var(--hl);background:var(--code);border-radius:6px;padding:9px 11px;margin-top:10px;font-size:.9rem}
+.sim div{margin:5px 0}.pct{color:var(--mute)}
+.day{margin:18px 0 8px;font-weight:700;color:var(--mute);border-bottom:1px solid var(--line);padding-bottom:3px}
+.empty{color:var(--mute);padding:26px;text-align:center;border:1px dashed var(--line);border-radius:12px}
+.links a{color:var(--acc);word-break:break-all;display:block;font-size:.9rem}
+.bar2{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}.bar2 input{flex:2;min-width:160px}.bar2 select{flex:1;min-width:120px}
+.due{color:var(--bad);font-weight:500}
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:9px 18px;border-radius:99px;opacity:0;pointer-events:none;transition:.25s;z-index:9}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ============ HOME ============ -->
+<div id="home" class="land">
+  <div class="wrap">
+    <div class="topnav">
+      <div class="logo"><i>&gt;_</i>DebugDiary</div>
+      <div class="links"><a href="#features">Features</a><a href="#how">How it works</a>
+        <button data-auth="login">Log in</button><button class="pri" data-auth="register">Get started</button></div>
+    </div>
+
+    <div class="hero">
+      <div>
+        <span class="eyebrow">&#9679; your personal debugging memory</span>
+        <h1 class="hl">Never debug the same bug <mark>twice</mark>.</h1>
+        <p class="lead">Save every error, its real cause and the fix. Log every LeetCode and Codeforces problem with your approach and the optimised one. When it comes back, DebugDiary finds it in seconds.</p>
+        <div class="cta"><button class="pri big glow" data-auth="register">Start your diary, it's free</button><button class="big" data-auth="login">I already have an account</button></div>
+        <p class="fine">No more digging through old chats and scattered notes.</p>
+      </div>
+      <div class="term" aria-hidden="true">
+        <div class="bar"><b></b><b></b><b></b><span>new error</span></div>
+        <div class="body">
+          <div><span class="prompt">&gt;</span> <span class="err" id="typed"></span><span class="caret"></span></div>
+          <div class="match" id="match"><small id="mPct"></small><p id="mFix"></p></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chips"><span>LeetCode</span><span>Codeforces</span><span>CodeChef</span><span>HackerRank</span><span>GeeksforGeeks</span><span>and every bug in between</span></div>
+
+    <section class="blk" id="features">
+      <h2>Everything you learn, <mark>kept</mark>.</h2>
+      <p class="sub2">Built for the moment you think "I've seen this before, but what was the fix?"</p>
+      <div class="cards">
+        <div class="fc"><div class="n">01</div><h3>The full story</h3><p>Error message, the code that broke, the real reason, the fix and the technology, all in one note.</p></div>
+        <div class="fc"><div class="n">02</div><h3>Similar-error radar</h3><p>Type a new error and past matches pop up instantly, with the fix that worked last time.</p></div>
+        <div class="fc"><div class="n">03</div><h3>Repeat-offender alerts</h3><p>Bugs that keep coming back get a "seen N times" badge so you spot your weak spots.</p></div>
+        <div class="fc"><div class="n">04</div><h3>Problem log</h3><p>Every contest problem by day: links, editorial, where you got stuck, your approach and the optimised one.</p></div>
+        <div class="fc"><div class="n">05</div><h3>Revisit reminders</h3><p>Solved a week ago and not looked at since? It gets flagged before the idea fades.</p></div>
+        <div class="fc"><div class="n">06</div><h3>Yours alone</h3><p>Personal accounts keep your notes separate. Search, filter and edit anything, anytime.</p></div>
+      </div>
+    </section>
+
+    <section class="blk" id="how">
+      <h2>Three steps. <mark>Zero</mark> forgetting.</h2>
+      <p class="sub2">It takes under a minute to log a bug, and it pays off the next time it shows up.</p>
+      <div class="steps">
+        <div class="st"><h3>Paste the error</h3><p>Drop in the message and the code that caused it.</p></div>
+        <div class="st"><h3>Write the real cause</h3><p>One honest line about why it happened, plus what fixed it.</p></div>
+        <div class="st"><h3>Meet it again</h3><p>Next time, DebugDiary shows you the old fix before you open a browser tab.</p></div>
+      </div>
+    </section>
+
+    <div class="final"><h2>Turn every bug into <mark>reusable knowledge</mark>.</h2><button class="pri big glow" data-auth="register">Create your diary</button></div>
+    <footer class="ft">DebugDiary &middot; a mini project &middot; your data stays in this browser</footer>
+  </div>
+</div>
+
+<!-- ============ AUTH ============ -->
+<div id="authView" class="land hide">
+  <button class="back" id="backHome">&larr; Home</button>
+  <div class="authbox">
+    <form id="authForm" novalidate>
+      <div class="logo"><i>&gt;_</i>DebugDiary</div>
+      <h2 id="aTitle">Welcome back</h2>
+      <p class="fine" id="aSub" style="margin:0">Log in to open your diary.</p>
+      <div id="nameRow" class="hide"><label for="aName">Name</label><input id="aName" autocomplete="name"></div>
+      <label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="email">
+      <label for="aPass">Password</label><input id="aPass" type="password" autocomplete="current-password">
+      <p class="formerr" id="aErr" role="alert"></p>
+      <button class="pri" id="aGo" type="submit">Log in</button>
+      <p class="fine" style="text-align:center"><span id="aAsk">New here?</span> <button type="button" class="link" id="aSwap">Create an account</button></p>
+    </form>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="appView" class="app hide">
+  <div class="apphead">
+    <div class="logo"><i>&gt;_</i>DebugDiary</div>
+    <nav class="tabs"><span class="who" id="who"></span>
+      <button id="tabBugs" class="on">Bugs</button><button id="tabProbs">Problems</button><button id="logout">Log out</button></nav>
+  </div>
+  <div class="stats">
+    <div class="stat"><b id="sB">0</b><span>bugs saved</span></div>
+    <div class="stat"><b id="sR">0</b><span>repeated errors</span></div>
+    <div class="stat"><b id="sP">0</b><span>problems solved</span></div>
+    <div class="stat"><b id="sD">0</b><span>due for revisit</span></div>
+  </div>
+
+  <section id="bugs" class="grid">
+    <div class="panel">
+      <h2 class="ph" id="bugTitle">Save a bug</h2>
+      <label for="bErr">Error message</label>
+      <textarea id="bErr" class="code" placeholder="TypeError: Cannot read properties of undefined (reading 'map')"></textarea>
+      <div id="bSim"></div>
+      <label for="bCode">Code that caused it</label><textarea id="bCode" class="code"></textarea>
+      <label for="bWhy">Actual reason</label><textarea id="bWhy"></textarea>
+      <label for="bFix">Solution</label><textarea id="bFix"></textarea>
+      <label for="bTopic">Topic or technology</label><input id="bTopic" placeholder="React, Python, SQL ...">
+      <div class="actions"><button class="pri" id="bSave">Save bug</button><button id="bClear">Clear</button></div>
+    </div>
+    <div>
+      <div class="bar2"><input id="bQ" placeholder="Search errors, code, causes, fixes" aria-label="Search bugs"><select id="bTopicF" aria-label="Filter by topic"></select></div>
+      <div id="repeats"></div><div id="bList"></div>
+    </div>
+  </section>
+
+  <section id="probs" class="grid hide">
+    <div class="panel">
+      <h2 class="ph" id="pTitle">Log a problem</h2>
+      <label for="pName">Problem name</label><input id="pName" placeholder="Two Sum">
+      <div class="row">
+        <div><label for="pPlat">Platform</label><select id="pPlat"><option>LeetCode</option><option>Codeforces</option><option>CodeChef</option><option>HackerRank</option><option>GeeksforGeeks</option><option>Other</option></select></div>
+        <div><label for="pDate">Date solved</label><input id="pDate" type="date"></div>
+      </div>
+      <div class="row">
+        <div><label for="pDiff">Difficulty</label><select id="pDiff"><option>Easy</option><option selected>Medium</option><option>Hard</option></select></div>
+        <div><label for="pTopic">Topic</label><input id="pTopic" placeholder="DP, graphs ..."></div>
+      </div>
+      <label for="pLinks">Links (one per line: problem, editorial, video)</label><textarea id="pLinks" class="code"></textarea>
+      <label for="pStuck">Where I got stuck / the bug</label><textarea id="pStuck"></textarea>
+      <label for="pMine">My approach</label><textarea id="pMine"></textarea>
+      <label for="pOpt">Optimised approach</label><textarea id="pOpt"></textarea>
+      <label for="pCode">Final code (optional)</label><textarea id="pCode" class="code"></textarea>
+      <div class="actions"><button class="pri" id="pSave">Save problem</button><button id="pClear">Clear</button></div>
+    </div>
+    <div>
+      <div class="bar2"><input id="pQ" placeholder="Search problems" aria-label="Search problems"><select id="pPlatF" aria-label="Filter by platform"></select></div>
+      <div id="pList"></div>
+    </div>
+  </section>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+/* ============================================================
+   DATA LAYER. Everything is stored in this browser (localStorage).
+   Login here is a front-end demo: to use a real server, replace the
+   functions in "Store" with fetch('/api/...') calls (see CLAUDE.md).
+   ============================================================ */
+const KEY='debugdiary.frontend.v1';
+let S={users:[],data:{},session:null};
+try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const daysBetween=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Could not save in this browser.')}}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2800)}
+const me=()=>S.users.find(u=>u.id===S.session);
+const D=()=>S.data[S.session]||(S.data[S.session]={bugs:[],probs:[]});
+
+async function hashPw(pw,salt){
+  try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+pw));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+  catch(e){let h=0;for(const c of salt+pw)h=(h*31+c.charCodeAt(0))|0;return 'w'+h}
+}
+
+/* similarity: drop volatile parts (quoted values, paths, numbers), then Jaccard on word sets */
+function toks(s){return new Set(String(s||'').toLowerCase().replace(/(["'`]).*?\1/g,' ').replace(/[a-z]:\\[^\s]+|\/[\w.\-\/]+/g,' ').replace(/0x[0-9a-f]+|\d+/g,' ').split(/[^a-z_]+/).filter(w=>w.length>2))}
+function sim(a,b){const A=toks(a),B=toks(b);if(!A.size||!B.size)return 0;let i=0;A.forEach(x=>{if(B.has(x))i++});return i/(A.size+B.size-i)}
+
+/* ============================================================ VIEWS */
+function show(v){['home','authView','appView'].forEach(id=>$(id).classList.toggle('hide',id!==v));scrollTo(0,0);demoRun++;if(v==='home')runDemo()}
+document.querySelectorAll('[data-auth]').forEach(b=>b.onclick=()=>{setMode(b.dataset.auth);show('authView');$(mode==='register'?'aName':'aEmail').focus()});
+$('backHome').onclick=()=>show('home');
+
+/* ---- landing typewriter demo ---- */
+const demos=[
+ {t:"TypeError: Cannot read properties of undefined (reading 'map')",p:94,f:"Data was undefined on the first render. Start state as [] or use data?.map."},
+ {t:"IndexError: list index out of range",p:88,f:"Loop ran to len(arr) instead of len(arr)-1. Off-by-one in the bound."},
+ {t:'NullPointerException: Cannot invoke "String.length()" because "s" is null',p:91,f:"map.get() returned null for a missing key. Use getOrDefault()."}
+];
+let demoRun=0;
+async function runDemo(){
+  const id=++demoRun,sleep=ms=>new Promise(r=>setTimeout(r,ms)),reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;let i=0;
+  while(id===demoRun){
+    const d=demos[i++%demos.length];$('match').classList.remove('show');$('typed').textContent='';
+    if(reduce)$('typed').textContent=d.t;
+    else for(const ch of d.t){if(id!==demoRun)return;$('typed').textContent+=ch;await sleep(26)}
+    $('mPct').textContent='Seen before \u00b7 '+d.p+'% match';$('mFix').textContent='Fix: '+d.f;
+    await sleep(350);if(id!==demoRun)return;$('match').classList.add('show');await sleep(3400);
+  }
+}
+
+/* ---- auth ---- */
+let mode='login';
+function setMode(m){mode=m;const r=m==='register';
+  $('nameRow').classList.toggle('hide',!r);$('aTitle').textContent=r?'Start your diary':'Welcome back';
+  $('aSub').textContent=r?'Create an account to save your bugs.':'Log in to open your diary.';
+  $('aGo').textContent=r?'Create account':'Log in';$('aAsk').textContent=r?'Already have an account?':'New here?';
+  $('aSwap').textContent=r?'Log in':'Create an account';$('aPass').autocomplete=r?'new-password':'current-password';$('aErr').textContent=''}
+$('aSwap').onclick=()=>setMode(mode==='login'?'register':'login');
+$('authForm').onsubmit=async e=>{e.preventDefault();
+  const email=$('aEmail').value.trim().toLowerCase(),pw=$('aPass').value,err=m=>{$('aErr').textContent=m};
+  if(!/^\S+@\S+\.\S+$/.test(email))return err('Enter a valid email address.');
+  if(mode==='register'){
+    if(pw.length<6)return err('Password needs at least 6 characters.');
+    if(S.users.some(u=>u.email===email))return err('That email is already registered. Try logging in.');
+    const salt=uid(),u={id:uid(),name:$('aName').value.trim()||email.split('@')[0],email,salt,hash:await hashPw(pw,salt)};
+    S.users.push(u);S.session=u.id;
+  }else{
+    const u=S.users.find(x=>x.email===email);
+    if(!u||await hashPw(pw,u.salt)!==u.hash)return err('Wrong email or password.');
+    S.session=u.id;
+  }
+  persist();$('authForm').reset();enterApp()};
+function enterApp(){$('who').textContent='Hi, '+me().name;show('appView');tab('bugs');renderAll()}
+$('logout').onclick=()=>{S.session=null;persist();show('home')};
+
+/* ============================================================ APP */
+let editBug=null,editProb=null,armed=null;
+function tab(n){$('bugs').classList.toggle('hide',n!=='bugs');$('probs').classList.toggle('hide',n!=='probs');$('tabBugs').classList.toggle('on',n==='bugs');$('tabProbs').classList.toggle('on',n==='probs')}
+$('tabBugs').onclick=()=>tab('bugs');$('tabProbs').onclick=()=>tab('probs');
+function renderAll(){renderBugs();renderProbs()}
+function repeatGroups(bugs){const seen=new Set(),g=[];bugs.forEach(a=>{if(seen.has(a.id))return;const m=bugs.filter(b=>b===a||sim(a.err,b.err)>=.6);if(m.length>1){m.forEach(x=>seen.add(x.id));g.push(m)}});return g}
+function stats(){const d=D(),g=repeatGroups(d.bugs);
+  $('sB').textContent=d.bugs.length;$('sR').textContent=g.length;$('sP').textContent=d.probs.length;
+  $('sD').textContent=d.probs.filter(p=>!p.revised&&daysBetween(p.date,today())>=7).length}
+
+/* ---- bugs ---- */
+$('bErr').oninput=()=>{const v=$('bErr').value.trim();if(v.length<8){$('bSim').innerHTML='';return}
+  const m=D().bugs.filter(b=>b.id!==editBug).map(b=>({b,s:sim(v,b.err)})).filter(x=>x.s>=.4).sort((x,y)=>y.s-x.s).slice(0,4);
+  $('bSim').innerHTML=m.length?'<div class="sim"><b>You have seen something like this before</b>'+m.map(x=>`<div><span class="pct">${Math.round(x.s*100)}%</span> ${esc(x.b.err.split('\n')[0].slice(0,90))}<br><span class="meta">Fix: ${esc((x.b.fix||'').slice(0,140))}</span></div>`).join('')+'</div>':''};
+function clearBug(){editBug=null;['bErr','bCode','bWhy','bFix','bTopic'].forEach(i=>$(i).value='');$('bSim').innerHTML='';$('bugTitle').textContent='Save a bug'}
+$('bClear').onclick=clearBug;
+$('bSave').onclick=()=>{const err=$('bErr').value.trim();if(!err)return toast('Add the error message first.');
+  const o={err,code:$('bCode').value,why:$('bWhy').value,fix:$('bFix').value,topic:$('bTopic').value.trim()},d=D();
+  if(editBug)Object.assign(d.bugs.find(b=>b.id===editBug),o);else d.bugs.unshift({id:uid(),date:today(),...o});
+  persist();toast(editBug?'Bug updated.':'Bug saved.');clearBug();renderBugs()};
+function renderBugs(){
+  const d=D(),q=$('bQ').value.toLowerCase(),tf=$('bTopicF').value;
+  const topics=[...new Set(d.bugs.map(b=>b.topic).filter(Boolean))].sort();
+  $('bTopicF').innerHTML='<option value="">All topics</option>'+topics.map(t=>`<option ${t===tf?'selected':''}>${esc(t)}</option>`).join('');
+  const groups=repeatGroups(d.bugs),countOf=b=>(groups.find(g=>g.includes(b))||[b]).length;
+  $('repeats').innerHTML=groups.length?'<div class="sim" style="margin:0 0 12px"><b>Repeated errors</b>'+groups.map(g=>`<div>${g.length}x ${esc(g[0].err.split('\n')[0].slice(0,100))}</div>`).join('')+'</div>':'';
+  const list=d.bugs.filter(b=>(!tf||b.topic===tf)&&(!q||[b.err,b.code,b.why,b.fix,b.topic].join(' ').toLowerCase().includes(q)));
+  $('bList').innerHTML=list.length?list.map(b=>{const n=countOf(b);return `<article class="entry"><h3 class="mono">${esc(b.err.split('\n')[0])}</h3>
+  <div class="meta"><span>${esc(b.date)}</span>${b.topic?`<span class="tag">${esc(b.topic)}</span>`:''}${n>1?`<span class="rep">seen ${n} times</span>`:''}</div>
+  ${b.err.includes('\n')?`<pre class="codeblock">${esc(b.err)}</pre>`:''}
+  ${b.code?`<div class="sec"><b>Code</b><pre class="codeblock">${esc(b.code)}</pre></div>`:''}
+  ${b.why?`<div class="sec"><b>Reason</b><div class="txt">${esc(b.why)}</div></div>`:''}
+  ${b.fix?`<div class="sec"><b>Solution</b><div class="txt">${esc(b.fix)}</div></div>`:''}
+  <div class="actions"><button class="sm" data-e="${b.id}">Edit</button><button class="sm danger" data-d="${b.id}">${armed===b.id?'Click again to delete':'Delete'}</button></div></article>`}).join('')
+  :`<div class="empty">${d.bugs.length?'No bugs match your search.':'No bugs saved yet. Paste an error and what fixed it.<br><br><button id="sample">Try it with sample data</button>'}</div>`;
+  stats()}
+$('bQ').oninput=renderBugs;$('bTopicF').onchange=renderBugs;
+$('bList').onclick=e=>{const t=e.target,d=D();
+  if(t.id==='sample'){loadSample();return}
+  if(t.dataset.e){const b=d.bugs.find(x=>x.id===t.dataset.e);editBug=b.id;$('bErr').value=b.err;$('bCode').value=b.code;$('bWhy').value=b.why;$('bFix').value=b.fix;$('bTopic').value=b.topic;$('bugTitle').textContent='Edit bug';$('bErr').focus();scrollTo({top:0,behavior:'smooth'})}
+  if(t.dataset.d){if(armed===t.dataset.d){d.bugs=d.bugs.filter(x=>x.id!==armed);armed=null;persist()}else armed=t.dataset.d;renderBugs()}};
+function loadSample(){const d=D(),t=today(),ago=n=>{const x=new Date();x.setDate(x.getDate()-n);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+  d.bugs.push(
+   {id:uid(),date:ago(9),err:"TypeError: Cannot read properties of undefined (reading 'map')",code:"items.map(i => <Row {...i}/>)",why:"items was undefined on the first render, before the fetch finished.",fix:"Initialise state with [] or write items?.map(...).",topic:'React'},
+   {id:uid(),date:ago(3),err:"TypeError: Cannot read properties of undefined (reading 'map')",code:"data.users.map(u => u.name)",why:"API returned {} when no users existed.",fix:"Default to an empty array: (data.users || []).map(...)",topic:'JavaScript'},
+   {id:uid(),date:ago(1),err:"IndexError: list index out of range",code:"for i in range(len(a)+1): a[i]",why:"Loop bound was one too large.",fix:"Use range(len(a)).",topic:'Python'});
+  d.probs.push(
+   {id:uid(),name:'Two Sum',plat:'LeetCode',date:ago(10),diff:'Easy',topic:'Hash map',links:['https://leetcode.com/problems/two-sum/'],stuck:'Tried nested loops and got O(n^2).',mine:'Check every pair.',opt:'One pass with a hash map of value to index: O(n).',code:'',revised:false},
+   {id:uid(),name:'Watermelon',plat:'Codeforces',date:t,diff:'Easy',topic:'Math',links:['https://codeforces.com/problemset/problem/4/A'],stuck:'Forgot w=2 has no valid split.',mine:'Check w even.',opt:'w even and w > 2.',code:'',revised:false});
+  persist();renderAll();toast('Sample data added.')}
+
+/* ---- problems ---- */
+const PF=['pName','pPlat','pDate','pDiff','pTopic','pLinks','pStuck','pMine','pOpt','pCode'];
+function clearProb(){editProb=null;PF.forEach(i=>$(i).value='');$('pDate').value=today();$('pPlat').selectedIndex=0;$('pDiff').value='Medium';$('pTitle').textContent='Log a problem'}
+$('pClear').onclick=clearProb;
+$('pSave').onclick=()=>{const name=$('pName').value.trim();if(!name)return toast('Add the problem name first.');
+  const o={name,plat:$('pPlat').value,date:$('pDate').value||today(),diff:$('pDiff').value,topic:$('pTopic').value.trim(),links:$('pLinks').value.split('\n').map(s=>s.trim()).filter(Boolean),stuck:$('pStuck').value,mine:$('pMine').value,opt:$('pOpt').value,code:$('pCode').value},d=D();
+  if(editProb)Object.assign(d.probs.find(p=>p.id===editProb),o);else d.probs.push({id:uid(),revised:false,...o});
+  persist();toast('Problem saved.');clearProb();renderProbs()};
+function renderProbs(){
+  const d=D(),q=$('pQ').value.toLowerCase(),pf=$('pPlatF').value;
+  const plats=[...new Set(d.probs.map(p=>p.plat))].sort();
+  $('pPlatF').innerHTML='<option value="">All platforms</option>'+plats.map(t=>`<option ${t===pf?'selected':''}>${esc(t)}</option>`).join('');
+  const list=d.probs.filter(p=>(!pf||p.plat===pf)&&(!q||[p.name,p.topic,p.stuck,p.mine,p.opt].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date));
+  let last='';
+  $('pList').innerHTML=list.length?list.map(p=>{const h=p.date!==last?`<div class="day">${esc(new Date(p.date+'T00:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short',year:'numeric'}))}</div>`:'';last=p.date;
+  const n=daysBetween(p.date,today());
+  return h+`<article class="entry"><h3>${esc(p.name)}</h3>
+  <div class="meta"><span class="tag">${esc(p.plat)}</span><span class="tag">${esc(p.diff)}</span>${p.topic?`<span class="tag">${esc(p.topic)}</span>`:''}${!p.revised&&n>=7?`<span class="due">revisit (${n} days ago)</span>`:''}${p.revised?'<span>revisited</span>':''}</div>
+  ${p.links.length?`<div class="sec links"><b>Links</b>${p.links.map(l=>/^https?:\/\//i.test(l)?`<a href="${esc(l)}" target="_blank" rel="noopener noreferrer">${esc(l)}</a>`:`<span>${esc(l)}</span>`).join('')}</div>`:''}
+  ${p.stuck?`<div class="sec"><b>Where I got stuck</b><div class="txt">${esc(p.stuck)}</div></div>`:''}
+  ${p.mine?`<div class="sec"><b>My approach</b><div class="txt">${esc(p.mine)}</div></div>`:''}
+  ${p.opt?`<div class="sec"><b>Optimised approach</b><div class="txt">${esc(p.opt)}</div></div>`:''}
+  ${p.code?`<div class="sec"><b>Code</b><pre class="codeblock">${esc(p.code)}</pre></div>`:''}
+  <div class="actions"><button class="sm" data-r="${p.id}">${p.revised?'Mark as not revisited':'Mark revisited'}</button><button class="sm" data-e="${p.id}">Edit</button><button class="sm danger" data-d="${p.id}">${armed===p.id?'Click again to delete':'Delete'}</button></div></article>`}).join('')
+  :`<div class="empty">${d.probs.length?'No problems match.':'No problems logged yet. Add one after your next solve.'}</div>`;
+  stats()}
+$('pQ').oninput=renderProbs;$('pPlatF').onchange=renderProbs;
+$('pList').onclick=e=>{const t=e.target,id=t.dataset.e||t.dataset.d||t.dataset.r;if(!id)return;const d=D(),p=d.probs.find(x=>x.id===id);
+  if(t.dataset.r){p.revised=!p.revised;persist()}
+  if(t.dataset.e){editProb=id;$('pName').value=p.name;$('pPlat').value=p.plat;$('pDate').value=p.date;$('pDiff').value=p.diff;$('pTopic').value=p.topic;$('pLinks').value=p.links.join('\n');$('pStuck').value=p.stuck;$('pMine').value=p.mine;$('pOpt').value=p.opt;$('pCode').value=p.code;$('pTitle').textContent='Edit problem';scrollTo({top:0,behavior:'smooth'})}
+  if(t.dataset.d){if(armed===id){d.probs=d.probs.filter(x=>x.id!==id);armed=null;persist()}else armed=id}
+  renderProbs()};
+$('pDate').value=today();
+
+/* ============================================================ START */
+if(S.session&&me())enterApp();else{S.session=null;runDemo()}
+</script>
+</body>
+</html>
